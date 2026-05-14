@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="cy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Croesair Diogelwch Ar-lein</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #1f2937; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .card { background: white; border-radius: 20px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 24px; }
+    h1, h2 { margin-top: 0; }
+    .controls { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    button { border: none; border-radius: 14px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
+    .primary { background: #0f172a; color: white; }
+    .secondary { background: white; border: 1px solid #cbd5e1; color: #0f172a; }
+    .layout { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+    .grid { display: grid; grid-template-columns: repeat(15, 42px); gap: 2px; background: #94a3b8; padding: 2px; width: max-content; }
+    .cell, .block { width: 42px; height: 42px; position: relative; }
+    .block { background: #1e293b; }
+    .cell { background: white; transition: background-color 0.15s ease-in-out; }
+    .cell.correct { background: #bbf7d0; }
+    .cell input { width: 100%; height: 100%; border: none; outline: none; text-align: center; font-size: 22px; font-weight: bold; text-transform: uppercase; background: transparent; padding: 0; }
+    .number { position: absolute; top: 1px; left: 3px; font-size: 10px; color: #64748b; font-weight: bold; pointer-events: none; }
+    .clues { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    ol { padding-left: 20px; margin-bottom: 0; }
+    li { margin-bottom: 10px; line-height: 1.4; }
+    #message { margin-top: 16px; font-weight: bold; }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .clues { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: repeat(15, 34px); }
+      .cell, .block { width: 34px; height: 34px; }
+      .cell input { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Croesair Diogelwch Ar-lein</h1>
+      <p>Croesair rhyngweithiol yn Gymraeg yn unig.</p>
+      <div class="controls">
+        <button class="primary" onclick="gwirio()">Gwirio</button>
+        <button class="secondary" onclick="clirio()">Clirio</button>
+        <button class="secondary" onclick="dangosAtebion()">Dangos yr atebion</button>
+      </div>
+      <div id="message"></div>
+    </div>
+
+    <div class="layout">
+      <div class="card" style="overflow:auto;">
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <div class="clues">
+        <div class="card">
+          <h2>Ar Draws</h2>
+          <ol id="across-clues"></ol>
+        </div>
+        <div class="card">
+          <h2>I Lawr</h2>
+          <ol id="down-clues"></ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Nodyn</h2>
+      <p>Mae'r croesair hwn yn defnyddio geiriau Cymraeg yn unig. Mae cysylltnodau a bylchau wedi'u hepgor lle bo angen er mwyn ffitio'r geiriau mewn croesair safonol.</p>
+    </div>
+  </div>
+
+  <script>
+    const size = 15;
+
+    const across = [
+      { number: 1, row: 0, col: 4, answer: "CYFRINAIR", clue: "Cod cyfrinachol i fewngofnodi i gyfrif." },
+      { number: 3, row: 2, col: 2, answer: "RHANNU", clue: "Anfon neu ddangos gwybodaeth i eraill ar-lein." },
+      { number: 5, row: 4, col: 3, answer: "FIRWS", clue: "Rhaglen niweidiol sy'n gallu heintio dyfais." },
+      { number: 7, row: 6, col: 1, answer: "MWYDYN", clue: "Math o raglen niweidiol sy'n lledaenu ei hun." },
+      { number: 9, row: 8, col: 4, answer: "HACIO", clue: "Ceisio cael mynediad at system heb ganiatâd." },
+      { number: 10, row: 10, col: 0, answer: "AMGRYPTIO", clue: "Troi data yn god i'w gadw'n ddiogel." },
+      { number: 12, row: 12, col: 5, answer: "DIWEDDARU", clue: "Gosod y fersiwn ddiweddaraf o feddalwedd neu ap." }
+    ];
+
+    const down = [
+      { number: 2, row: 0, col: 6, answer: "YMOSOD", clue: "Gweithredu'n faleisus yn erbyn system neu ddefnyddiwr." },
+      { number: 4, row: 1, col: 9, answer: "GWEGAMERA", clue: "Camera ar gyfrifiadur neu liniadur ar gyfer galwadau fideo." },
+      { number: 6, row: 4, col: 12, answer: "MALESWEDD", clue: "Enw cyffredinol ar gyfer meddalwedd niweidiol." },
+      { number: 8, row: 7, col: 3, answer: "YSBIWEDD", clue: "Meddalwedd sy'n casglu gwybodaeth yn gudd." },
+      { number: 11, row: 10, col: 8, answer: "BYGYTHIAD", clue: "Perygl neu risg i ddiogelwch ar-lein." }
+    ];
+
+    const entries = [...across.map(e => ({...e, dir: "across"})), ...down.map(e => ({...e, dir: "down"}))];
+
+    const grid = Array.from({ length: size }, () =>
+      Array.from({ length: size }, () => ({ blocked: true, solution: "", number: null }))
+    );
+
+    for (const entry of entries) {
+      for (let i = 0; i < entry.answer.length; i++) {
+        const r = entry.row + (entry.dir === "down" ? i : 0);
+        const c = entry.col + (entry.dir === "across" ? i : 0);
+        if (r < size && c < size) {
+          grid[r][c].blocked = false;
+          grid[r][c].solution = entry.answer[i];
+        }
+      }
+      grid[entry.row][entry.col].number = entry.number;
+    }
+
+    const values = {};
+    const greenCells = new Set();
+
+    function keyFor(r, c) {
+      return `${r}-${c}`;
+    }
+
+    function coordsFor(entry) {
+      const coords = [];
+      for (let i = 0; i < entry.answer.length; i++) {
+        const r = entry.row + (entry.dir === "down" ? i : 0);
+        const c = entry.col + (entry.dir === "across" ? i : 0);
+        coords.push(keyFor(r, c));
+      }
+      return coords;
+    }
+
+    function wordIsCorrect(entry) {
+      for (let i = 0; i < entry.answer.length; i++) {
+        const r = entry.row + (entry.dir === "down" ? i : 0);
+        const c = entry.col + (entry.dir === "across" ? i : 0);
+        const key = keyFor(r, c);
+        if ((values[key] || "").toUpperCase() !== entry.answer[i]) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function refreshGreenWords() {
+      greenCells.clear();
+      for (const entry of entries) {
+        if (wordIsCorrect(entry)) {
+          coordsFor(entry).forEach(key => greenCells.add(key));
+        }
+      }
+    }
+
+    function buildGrid() {
+      const gridEl = document.getElementById("grid");
+      gridEl.innerHTML = "";
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const key = keyFor(r, c);
+          const cell = grid[r][c];
+
+          if (cell.blocked) {
+            const block = document.createElement("div");
+            block.className = "block";
+            gridEl.appendChild(block);
+            continue;
+          }
+
+          const div = document.createElement("div");
+          div.className = "cell";
+          if (greenCells.has(key)) div.classList.add("correct");
+
+          if (cell.number !== null) {
+            const num = document.createElement("div");
+            num.className = "number";
+            num.textContent = cell.number;
+            div.appendChild(num);
+          }
+
+          const input = document.createElement("input");
+          input.maxLength = 1;
+          input.value = values[key] || "";
+          input.setAttribute("aria-label", `Rhes ${r + 1}, colofn ${c + 1}`);
+          input.addEventListener("input", (e) => {
+            values[key] = (e.target.value || "").toUpperCase();
+            e.target.value = values[key];
+            refreshGreenWords();
+            buildGrid();
+          });
+
+          div.appendChild(input);
+          gridEl.appendChild(div);
+        }
+      }
+    }
+
+    function buildClues() {
+      const acrossEl = document.getElementById("across-clues");
+      const downEl = document.getElementById("down-clues");
+
+      across.forEach(item => {
+        const li = document.createElement("li");
+        li.innerHTML = `<strong>${item.number}.</strong> ${item.clue}`;
+        acrossEl.appendChild(li);
+      });
+
+      down.forEach(item => {
+        const li = document.createElement("li");
+        li.innerHTML = `<strong>${item.number}.</strong> ${item.clue}`;
+        downEl.appendChild(li);
+      });
+    }
+
+    function clirio() {
+      greenCells.clear();
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (!grid[r][c].blocked) values[keyFor(r, c)] = "";
+        }
+      }
+      buildGrid();
+      document.getElementById("message").textContent = "";
+    }
+
+    function dangosAtebion() {
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (!grid[r][c].blocked) {
+            values[keyFor(r, c)] = grid[r][c].solution;
+          }
+        }
+      }
+      refreshGreenWords();
+      buildGrid();
+      document.getElementById("message").textContent = "Datrysiad wedi'i ddangos.";
+    }
+
+    function gwirio() {
+      refreshGreenWords();
+      buildGrid();
+      const correctWords = entries.filter(wordIsCorrect).length;
+      const totalWords = entries.length;
+      document.getElementById("message").textContent = correctWords === totalWords
+        ? "Ardderchog! Mae'r croesair yn gywir i gyd."
+        : `Mae ${correctWords} o ${totalWords} gair yn gywir.`;
+    }
+
+    buildGrid();
+    buildClues();
+  </script>
+</body>
+</html>
